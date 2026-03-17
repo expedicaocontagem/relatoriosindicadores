@@ -1,0 +1,41 @@
+body{
+  margin: 0;
+  background-color: black;
+}
+.container-header-flex{
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+
+}
+.ct-logo{
+  display: flex;
+  align-items: center;
+}
+.ct-logo h1{
+  color: white;
+  font-family: "Public Sans", sans-serif;
+  font-weight: 800;
+  letter-spacing: 0.45px;
+}
+.ct-logo span{
+  color: #00D281;
+  font-family: 18px;
+  font-weight: 500;
+  letter-spacing: 0.45px;
+}
+
+.container-li{
+  display: flex;
+  
+}
+.container-li li{
+  color: white;
+  list-style-type: none;
+  padding: 0 0 20px 20px;
+
+}
+.container-li li a{
+  text-decoration: none;
+  color: white;
+}

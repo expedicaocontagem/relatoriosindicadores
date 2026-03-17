@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Portal — Laticínios Porto Alegre</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Neue+Haas+Grotesk+Display+Pro:wght@400;700&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Fragment+Mono&family=Syne:wght@700;800&family=Outfit:wght@300;400&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/TextPlugin.min.js"></script>
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+    :root{
+      --black:#04050a;
+      --off:#0c0f0e;
+      --white:#f2f0eb;
+      --g1:#40AE49;
+      --g2:#309C37;
+      --g3:#208A25;
+      --g4:#107812;
+      --g5:#006600;
+      --milk:#f8f6f0;
+      --dim:rgba(242,240,235,0.35);
+      --fs:'Syne',sans-serif;
+      --fb:'Outfit',sans-serif;
+      --fm:'Fragment Mono',monospace;
+    }
+
+    html,body{width:100%;height:100%;overflow:hidden;background:var(--black);color:var(--white);font-family:var(--fb);cursor:none;}
+
+    /* ── CURSOR ── */
+    #cur{position:fixed;width:8px;height:8px;background:var(--g1);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);transition:width .2s,height .2s;}
+    #cur-r{position:fixed;width:32px;height:32px;border:1px solid rgba(64,174,73,.4);border-radius:50%;pointer-events:none;z-index:9998;transform:translate(-50%,-50%);}
+
+    /* ══════════════════════════════════
+       LOADER
+    ══════════════════════════════════ */
+    #loader{
+      position:fixed;inset:0;z-index:100;
+      background:var(--black);
+      display:flex;align-items:center;justify-content:center;
+      overflow:hidden;
+    }
+
+    /* canvas WebGL‑like fluid */
+    #fluid-canvas{position:absolute;inset:0;opacity:0;}
+
+    /* grade de linhas finas */
+    #loader-grid{
+      position:absolute;inset:0;
+      background-image:
+        linear-gradient(rgba(64,174,73,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(64,174,73,.04) 1px, transparent 1px);
+      background-size:60px 60px;
+      opacity:0;
+    }
+
+    /* círculo de scan */
+    #scan-ring{
+      position:absolute;
+      width:420px;height:420px;
+      border:1px solid rgba(64,174,73,.12);
+      border-radius:50%;
+      top:50%;left:50%;
+      transform:translate(-50%,-50%) scale(0);
+      opacity:0;
+    }
+    #scan-ring::before{
+      content:'';position:absolute;inset:20px;
+      border:1px solid rgba(64,174,73,.07);
+      border-radius:50%;
+    }
+    #scan-ring::after{
+      content:'';position:absolute;inset:40px;
+      border:1px solid rgba(64,174,73,.04);
+      border-radius:50%;
+    }
+
+    /* linha de scan vertical animada */
+    #scan-line{
+      position:absolute;
+      left:0;right:0;height:1px;
+      background:linear-gradient(90deg,transparent,rgba(64,174,73,.5),transparent);
+      top:0;opacity:0;
+    }
+
+    /* centro do loader */
+    #loader-center{
+      position:relative;z-index:10;
+      display:flex;flex-direction:column;
+      align-items:center;gap:0;
+      text-align:center;
+    }
+
+    /* ÍCONE DE GOTA de leite */
+    #drop-wrap{
+      position:relative;
+      width:80px;height:90px;
+      margin-bottom:36px;
+    }
+    #drop-svg{
+      width:80px;height:90px;
+      filter:drop-shadow(0 0 20px rgba(248,246,240,.15));
+    }
+    /* anel orbitando a gota */
+    #orbit{
+      position:absolute;
+      top:50%;left:50%;
+      width:110px;height:110px;
+      margin:-55px 0 0 -55px;
+      border:1px solid rgba(64,174,73,.25);
+      border-radius:50%;
+      border-top-color:var(--g1);
+      animation:orbit-spin 1.8s linear infinite;
+    }
+    #orbit::after{
+      content:'';
+      position:absolute;
+      top:-4px;left:50%;
+      width:7px;height:7px;
+      background:var(--g1);
+      border-radius:50%;
+      transform:translateX(-50%);
+      box-shadow:0 0 10px var(--g1);
+    }
+    @keyframes orbit-spin{to{transform:rotate(360deg);}}
+
+    /* segundo anel mais lento, diferente ângulo */
+    #orbit2{
+      position:absolute;
+      top:50%;left:50%;
+      width:140px;height:140px;
+      margin:-70px 0 0 -70px;
+      border:1px solid rgba(64,174,73,.1);
+      border-radius:50%;
+      border-right-color:rgba(64,174,73,.4);
+      animation:orbit-spin2 3s linear infinite;
+    }
+    @keyframes orbit-spin2{to{transform:rotate(-360deg);}}
+
+    /* NÚMERO grande */
+    #pct{
+      font-family:var(--fs);
+      font-size:clamp(72px,14vw,160px);
+      font-weight:800;
+      color:var(--white);
+      line-height:1;
+      letter-spacing:-0.04em;
+      position:relative;
+    }
+    /* reflexo do número */
+    #pct::after{
+      content:attr(data-n);
+      position:absolute;
+      top:100%;left:0;right:0;
+      color:rgba(242,240,235,.07);
+      transform:scaleY(-1);
+      pointer-events:none;
+    }
+
+    /* palavra "CARREGANDO" com letras individuais */
+    #loading-word{
+      display:flex;gap:4px;
+      margin-top:8px;
+      margin-bottom:28px;
+    }
+    .lw-char{
+      font-family:var(--fm);
+      font-size:10px;
+      letter-spacing:.18em;
+      color:var(--dim);
+      transform:translateY(10px);
+      opacity:0;
+    }
+
+    /* barra de progresso slim */
+    #prog-wrap{
+      width:260px;
+      position:relative;
+    }
+    #prog-track{
+      width:100%;height:2px;
+      background:rgba(255,255,255,.06);
+      border-radius:1px;
+      overflow:hidden;
+      position:relative;
+    }
+    #prog-fill{
+      height:100%;width:0%;
+      background:linear-gradient(90deg,var(--g5),var(--g1));
+      border-radius:1px;
+      position:relative;
+      transition:width .05s linear;
+    }
+    /* brilho na ponta */
+    #prog-fill::after{
+      content:'';
+      position:absolute;
+      right:-2px;top:-2px;bottom:-2px;
+      width:6px;
+      background:white;
+      border-radius:50%;
+      box-shadow:0 0 8px rgba(255,255,255,.8);
+    }
+
+    /* status tag */
+    #status-tag{
+      margin-top:14px;
+      font-family:var(--fm);
+      font-size:10px;
+      letter-spacing:.2em;
+      text-transform:uppercase;
+      color:rgba(64,174,73,.7);
+      min-height:14px;
+    }
+
+    /* TAGS flutuando — produto */
+    .product-tag{
+      position:absolute;
+      font-family:var(--fm);
+      font-size:10px;
+      letter-spacing:.12em;
+      text-transform:uppercase;
+      padding:5px 12px;
+      border:1px solid rgba(64,174,73,.2);
+      border-radius:2px;
+      color:rgba(64,174,73,.5);
+      opacity:0;
+      pointer-events:none;
+    }
+
+    /* GOTAS de leite flutuando no fundo */
+    .bg-drop{
+      position:absolute;
+      border-radius:50% 50% 50% 50% / 60% 60% 40% 40%;
+      background:rgba(248,246,240,.03);
+      border:1px solid rgba(248,246,240,.05);
+      pointer-events:none;
+      animation:bg-float ease-in-out infinite alternate;
+    }
+    @keyframes bg-float{
+      from{transform:translateY(0) rotate(0deg);}
+      to{transform:translateY(-20px) rotate(5deg);}
+    }
+
+    /* LINHAS de dados cruzando */
+    .data-line{
+      position:absolute;
+      height:1px;
+      background:linear-gradient(90deg,transparent,rgba(64,174,73,.15),transparent);
+      pointer-events:none;
+      opacity:0;
+    }
+
+    /* ══════════════════════════════════
+       HERO
+    ══════════════════════════════════ */
+    #hero{
+      position:fixed;inset:0;z-index:5;
+      display:flex;flex-direction:column;
+      align-items:center;justify-content:center;
+      text-align:center;padding:0 24px;
+    }
+    #eyebrow{
+      font-family:var(--fm);
+      font-size:10px;letter-spacing:.35em;
+      text-transform:uppercase;color:var(--g2);
+      opacity:0;margin-bottom:24px;
+      display:flex;align-items:center;gap:16px;
+    }
+    #eyebrow::before,#eyebrow::after{
+      content:'';display:block;width:48px;height:1px;
+      background:var(--g4);opacity:.6;
+    }
+    #headline{
+      font-family:var(--fs);
+      font-size:clamp(54px,9.5vw,132px);
+      font-weight:800;
+      line-height:.9;letter-spacing:-.03em;
+      color:var(--white);overflow:hidden;margin-bottom:12px;
+    }
+    #headline .word{display:inline-block;overflow:hidden;}
+    #headline .word span{display:inline-block;transform:translateY(115%);}
+    #headline .word:last-child span{color:var(--g1);}
+
+    #sub-wrap{overflow:hidden;margin-top:26px;margin-bottom:48px;}
+    #subtitle{
+      font-size:clamp(13px,1.5vw,17px);
+      font-weight:300;color:var(--dim);
+      line-height:1.8;max-width:500px;
+      transform:translateY(60px);opacity:0;
+    }
+    #type-cursor{
+      display:inline-block;width:2px;height:1em;
+      background:var(--g1);margin-left:3px;vertical-align:middle;
+      animation:blink .75s step-end infinite;
+    }
+    @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+    #cta-wrap{opacity:0;transform:translateY(20px);}
+    #cta{
+      display:inline-flex;align-items:center;gap:14px;
+      padding:15px 38px;
+      border:1px solid rgba(32,138,37,.45);
+      background:transparent;color:var(--white);
+      font-family:var(--fb);font-size:12px;font-weight:500;
+      letter-spacing:.22em;text-transform:uppercase;
+      cursor:none;text-decoration:none;
+      position:relative;overflow:hidden;
+      transition:color .3s,border-color .3s;
+    }
+    #cta::before{
+      content:'';position:absolute;inset:0;
+      background:linear-gradient(135deg,var(--g5),var(--g2));
+      transform:translateX(-102%);
+      transition:transform .35s cubic-bezier(.77,0,.175,1);
+    }
+    #cta:hover::before{transform:translateX(0);}
+    #cta:hover{color:#fff;border-color:var(--g2);}
+    #cta span,#cta svg{position:relative;z-index:1;}
+    #cta svg{width:15px;height:15px;transition:transform .3s;}
+    #cta:hover svg{transform:translateX(5px);}
+
+    /* cantos */
+    .corner{position:fixed;width:24px;height:24px;z-index:10;opacity:0;}
+    .corner::before,.corner::after{content:'';position:absolute;background:var(--g4);}
+    .corner::before{width:100%;height:1px;}
+    .corner::after{width:1px;height:100%;}
+    .corner-tl{top:28px;left:28px;}.corner-tl::before{top:0;left:0;}.corner-tl::after{top:0;left:0;}
+    .corner-tr{top:28px;right:28px;}.corner-tr::before{top:0;right:0;}.corner-tr::after{top:0;right:0;}
+    .corner-bl{bottom:28px;left:28px;}.corner-bl::before{bottom:0;left:0;}.corner-bl::after{bottom:0;left:0;}
+    .corner-br{bottom:28px;right:28px;}.corner-br::before{bottom:0;right:0;}.corner-br::after{bottom:0;right:0;}
+
+    /* grid do hero */
+    #hero-grid{
+      position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;
+      background-image:
+        linear-gradient(rgba(32,138,37,.04) 1px,transparent 1px),
+        linear-gradient(90deg,rgba(32,138,37,.04) 1px,transparent 1px);
+      background-size:80px 80px;
+    }
+    #logo{position:fixed;top:28px;left:50%;transform:translateX(-50%);z-index:20;opacity:0;}
+    .logo-icon{
+      display:grid;grid-template-columns:1fr 1fr;
+      gap:3px;width:30px;height:30px;padding:6px;
+      border:1px solid rgba(64,174,73,.2);
+    }
+    .logo-icon span{display:block;background:var(--g1);border-radius:1px;}
+    .logo-icon span:last-child{grid-column:span 2;height:4px;background:var(--g4);}
+
+    #side-bar{
+      position:fixed;left:28px;top:50%;
+      transform:translateY(-50%);
+      z-index:10;display:flex;flex-direction:column;gap:9px;opacity:0;
+    }
+    .side-dot{width:3px;height:3px;border-radius:50%;background:rgba(32,138,37,.25);}
+    .side-dot.active{background:var(--g1);transform:scale(2);}
+
+    #scroll-hint{
+      position:fixed;bottom:28px;left:50%;
+      transform:translateX(-50%);
+      z-index:10;opacity:0;
+      display:flex;flex-direction:column;align-items:center;gap:7px;
+    }
+    .scroll-label{font-family:var(--fm);font-size:8px;letter-spacing:.3em;text-transform:uppercase;color:var(--dim);}
+    .scroll-line{
+      width:1px;height:36px;
+      background:linear-gradient(to bottom,var(--g2),transparent);
+      animation:scrollp 2s ease-in-out infinite;
+    }
+    @keyframes scrollp{
+      0%{transform:scaleY(0);transform-origin:top;opacity:1;}
+      50%{transform:scaleY(1);transform-origin:top;}
+      51%{transform-origin:bottom;}
+      100%{transform:scaleY(0);transform-origin:bottom;opacity:0;}
+    }
+
+    .vignette{
+      position:fixed;inset:0;z-index:3;pointer-events:none;
+      background:radial-gradient(ellipse at center,transparent 38%,rgba(4,5,10,.8) 100%);
+    }
+    .glow{
+      position:fixed;inset:0;z-index:1;pointer-events:none;
+      background:radial-gradient(ellipse 50% 40% at 50% 50%,rgba(16,120,18,.07) 0%,transparent 70%);
+    }
+
+    /* partículas canvas */
+    #particles{position:fixed;inset:0;z-index:0;pointer-events:none;}
+  </style>
+</head>
+<body>
+
+<div id="cur"></div>
+<div id="cur-r"></div>
+<div class="vignette"></div>
+<div class="glow"></div>
+<canvas id="particles"></canvas>
+
+<!-- ══ LOADER ══════════════════════════════ -->
+<div id="loader">
+
+  <canvas id="fluid-canvas"></canvas>
+  <div id="loader-grid"></div>
+  <div id="scan-line"></div>
+  <div id="scan-ring"></div>
+
+  <!-- gotas decorativas de fundo -->
+  <div class="bg-drop" style="width:300px;height:340px;top:10%;left:5%;animation-duration:6s;animation-delay:0s;"></div>
+  <div class="bg-drop" style="width:180px;height:210px;top:60%;right:8%;animation-duration:8s;animation-delay:-2s;"></div>
+  <div class="bg-drop" style="width:100px;height:120px;top:20%;right:20%;animation-duration:5s;animation-delay:-3s;"></div>
+  <div class="bg-drop" style="width:220px;height:260px;bottom:5%;left:25%;animation-duration:9s;animation-delay:-1s;"></div>
+
+  <!-- tags de produto flutuando -->
+  <div class="product-tag" style="top:18%;left:8%;" id="tag1">LEITE INTEGRAL</div>
+  <div class="product-tag" style="top:30%;right:7%;" id="tag2">QUEIJO MINAS</div>
+  <div class="product-tag" style="bottom:25%;left:6%;" id="tag3">IOGURTE NATURAL</div>
+  <div class="product-tag" style="bottom:18%;right:9%;" id="tag4">MANTEIGA</div>
+
+  <!-- linhas de dados cruzando a tela -->
+  <div class="data-line" style="top:33%;left:0;right:0;" id="dl1"></div>
+  <div class="data-line" style="top:60%;left:0;right:0;" id="dl2"></div>
+
+  <!-- centro -->
+  <div id="loader-center">
+
+    <!-- ícone gota de leite -->
+    <div id="drop-wrap">
+      <div id="orbit2"></div>
+      <div id="orbit"></div>
+      <svg id="drop-svg" viewBox="0 0 80 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- gota leite branca -->
+        <defs>
+          <linearGradient id="dropGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95"/>
+            <stop offset="100%" stop-color="#d4f0d6" stop-opacity="0.85"/>
+          </linearGradient>
+          <filter id="glow-drop">
+            <feGaussianBlur stdDeviation="3" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <!-- gota principal -->
+        <path d="M40 8 C40 8 10 42 10 58 C10 75 23.4 86 40 86 C56.6 86 70 75 70 58 C70 42 40 8 40 8Z"
+          fill="url(#dropGrad)" filter="url(#glow-drop)" opacity="0.9"/>
+        <!-- reflexo interno -->
+        <path d="M28 38 C28 38 22 52 22 60 C22 68 26 73 30 75"
+          stroke="rgba(255,255,255,0.6)" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <!-- símbolo G dentro da gota -->
+        <text x="40" y="66" text-anchor="middle" font-family="Syne,sans-serif" font-size="26" font-weight="800" fill="#107812" opacity="0.8">G</text>
+      </svg>
+    </div>
+
+    <!-- número percentual -->
+    <div id="pct" data-n="0">0</div>
+
+    <!-- palavra carregando letra a letra -->
+    <div id="loading-word"></div>
+
+    <!-- barra -->
+    <div id="prog-wrap">
+      <div id="prog-track"><div id="prog-fill"></div></div>
+    </div>
+
+    <!-- status -->
+    <div id="status-tag">inicializando</div>
+
+  </div>
+</div><!-- /loader -->
+
+<!-- ══ HERO ══════════════════════════════ -->
+<div id="hero-grid"></div>
+<div class="corner corner-tl"></div>
+<div class="corner corner-tr"></div>
+<div class="corner corner-bl"></div>
+<div class="corner corner-br"></div>
+<div id="logo"><div class="logo-icon"><span></span><span></span><span></span></div></div>
+
+<div id="hero">
+  <div id="eyebrow">Portal de Relatórios</div>
+  <div id="headline">
+    <div class="word"><span>Olá,&nbsp;</span></div>
+    <div class="word"><span>Seja&nbsp;</span></div>
+    <div class="word"><span>Bem&#8209;vindo</span></div>
+  </div>
+  <div id="sub-wrap">
+    <div id="subtitle">
+      <span id="typed-text"></span><span id="type-cursor"></span>
+    </div>
+  </div>
+  <div id="cta-wrap">
+    <a id="cta" href="#" onclick="transitionOut(event)">
+      <span>Acessar Relatórios</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M5 12h14M13 6l6 6-6 6"/>
+      </svg>
+    </a>
+  </div>
+</div>
+
+<div id="side-bar">
+  <div class="side-dot active"></div>
+  <div class="side-dot"></div>
+  <div class="side-dot"></div>
+</div>
+<div id="scroll-hint">
+  <div class="scroll-label">Explorar</div>
+  <div class="scroll-line"></div>
+</div>
+
+<script>
+gsap.registerPlugin(TextPlugin);
+
+/* ── CURSOR ── */
+const cur=document.getElementById('cur'), rng=document.getElementById('cur-r');
+document.addEventListener('mousemove', e=>{
+  gsap.to(cur,{x:e.clientX,y:e.clientY,duration:.05});
+  gsap.to(rng,{x:e.clientX,y:e.clientY,duration:.2});
+});
+document.querySelectorAll('a,button').forEach(el=>{
+  el.addEventListener('mouseenter',()=>{gsap.to(cur,{scale:3,duration:.2});gsap.to(rng,{scale:.5,opacity:0,duration:.2});});
+  el.addEventListener('mouseleave',()=>{gsap.to(cur,{scale:1,duration:.2});gsap.to(rng,{scale:1,opacity:1,duration:.2});});
+});
+
+/* ── PARTÍCULAS HERO ── */
+const canvas=document.getElementById('particles'), ctx=canvas.getContext('2d');
+let W,H;
+function resize(){W=canvas.width=innerWidth;H=canvas.height=innerHeight;}
+resize(); window.addEventListener('resize',resize);
+const pal=[[64,174,73],[48,156,55],[32,138,37],[16,120,18],[0,102,0]];
+const pts=Array.from({length:60},()=>{
+  const c=pal[Math.floor(Math.random()*pal.length)];
+  return{x:Math.random()*innerWidth,y:Math.random()*innerHeight,
+    r:Math.random()*1.1+.3,vx:(Math.random()-.5)*.15,vy:(Math.random()-.5)*.15,
+    a:Math.random()*.3+.05,c};
+});
+function drawP(){
+  ctx.clearRect(0,0,W,H);
+  pts.forEach((p,i)=>{
+    ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(${p.c[0]},${p.c[1]},${p.c[2]},${p.a})`;ctx.fill();
+    p.x+=p.vx;p.y+=p.vy;
+    if(p.x<0)p.x=W;if(p.x>W)p.x=0;if(p.y<0)p.y=H;if(p.y>H)p.y=0;
+    for(let j=i+1;j<pts.length;j++){
+      const q=pts[j],d=Math.hypot(p.x-q.x,p.y-q.y);
+      if(d<110){ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);
+        ctx.strokeStyle=`rgba(32,138,37,${.06*(1-d/110)})`;ctx.lineWidth=.4;ctx.stroke();}
+    }
+  });
+  requestAnimationFrame(drawP);
+}
+drawP();
+
+/* ── FLUID CANVAS (ondas de leite no fundo) ── */
+const fc=document.getElementById('fluid-canvas');
+const fctx=fc.getContext('2d');
+let FW,FH;
+function resizeF(){FW=fc.width=innerWidth;FH=fc.height=innerHeight;}
+resizeF(); window.addEventListener('resize',resizeF);
+let ft=0;
+function drawFluid(){
+  fctx.clearRect(0,0,FW,FH);
+  ft+=.012;
+  for(let i=0;i<5;i++){
+    fctx.beginPath();
+    const yBase=FH*.3+i*FH*.1;
+    const amp=30+i*15;
+    const freq=.008-i*.001;
+    const phase=ft+i*1.1;
+    fctx.moveTo(0,yBase);
+    for(let x=0;x<=FW;x+=4){
+      const y=yBase+Math.sin(x*freq+phase)*amp+Math.cos(x*.006+phase*.7)*amp*.4;
+      fctx.lineTo(x,y);
+    }
+    fctx.lineTo(FW,FH);fctx.lineTo(0,FH);fctx.closePath();
+    const alpha=.018-i*.003;
+    fctx.fillStyle=`rgba(248,246,240,${alpha})`;
+    fctx.fill();
+  }
+  requestAnimationFrame(drawFluid);
+}
+drawFluid();
+
+/* ── LETRAS "CARREGANDO" ── */
+const word='CARREGANDO';
+const lw=document.getElementById('loading-word');
+[...word].forEach(ch=>{
+  const d=document.createElement('div');
+  d.className='lw-char';d.textContent=ch;
+  lw.appendChild(d);
+});
+
+/* ── LOADER TIMELINE ── */
+const statuses=[
+  'INICIALIZANDO',
+  'CONECTANDO AO SERVIDOR',
+  'CARREGANDO DADOS',
+  'PROCESSANDO RELATÓRIOS',
+  'PRONTO',
+];
+const statusEl=document.getElementById('status-tag');
+const pctEl=document.getElementById('pct');
+const barFill=document.getElementById('prog-fill');
+const cnt={val:0};
+let sIdx=0;
+const sTimer=setInterval(()=>{
+  sIdx=Math.min(sIdx+1,statuses.length-1);
+  gsap.to(statusEl,{opacity:0,duration:.15,onComplete:()=>{
+    statusEl.textContent=statuses[sIdx];
+    gsap.to(statusEl,{opacity:1,duration:.15});
+  }});
+},520);
+
+/* entrada dos elementos do loader */
+const lTL=gsap.timeline({onComplete:()=>{clearInterval(sTimer);exitLoader();}});
+
+lTL
+  // grade e scan
+  .to('#loader-grid',{opacity:1,duration:.8,ease:'power2.out'},0)
+  .to('#scan-line',{opacity:1,y:'100vh',duration:2,ease:'none'},0.1)
+
+  // anel de scan
+  .to('#scan-ring',{opacity:1,scale:1,duration:.9,ease:'expo.out'},0.2)
+
+  // gotas de fundo
+  .to('.bg-drop',{opacity:1,stagger:.15,duration:.8},0.3)
+
+  // linhas de dados
+  .to('#dl1',{opacity:1,duration:.4},0.4)
+  .to('#dl2',{opacity:1,duration:.4},0.6)
+
+  // tags de produto (aparecem uma a uma)
+  .to('#tag1',{opacity:1,x:0,duration:.5,ease:'power3.out'},0.5)
+  .to('#tag2',{opacity:1,x:0,duration:.5,ease:'power3.out'},0.7)
+  .to('#tag3',{opacity:1,x:0,duration:.5,ease:'power3.out'},0.9)
+  .to('#tag4',{opacity:1,x:0,duration:.5,ease:'power3.out'},1.1)
+
+  // fluid canvas
+  .to('#fluid-canvas',{opacity:1,duration:1.2},0.3)
+
+  // letras carregando
+  .to('.lw-char',{y:0,opacity:1,stagger:.06,duration:.4,ease:'power3.out'},0.6)
+
+  // contador
+  .to(cnt,{
+    val:100,duration:2.8,ease:'power1.inOut',
+    onUpdate(){
+      const v=Math.round(cnt.val);
+      pctEl.textContent=v;
+      pctEl.setAttribute('data-n',v);
+      barFill.style.width=v+'%';
+    }
+  },0.5);
+
+/* saída do loader */
+function exitLoader(){
+  gsap.timeline({onComplete:revealHero})
+    .to('.product-tag',{opacity:0,y:-10,stagger:.05,duration:.3})
+    .to(['#scan-ring','#scan-line','#loader-grid','.bg-drop'],{opacity:0,duration:.4},0)
+    .to('#loader-center',{scale:.95,opacity:0,duration:.5,ease:'power2.in'},0.1)
+    .to('#loader',{
+      clipPath:'inset(50% 50% 50% 50% round 50%)',
+      duration:.9,ease:'expo.inOut',delay:.15
+    });
+}
+
+/* ── REVEAL HERO ── */
+function revealHero(){
+  gsap.set('#loader',{display:'none'});
+  gsap.timeline()
+    .to('#hero-grid',{opacity:1,duration:.6},0)
+    .to('.corner',{opacity:1,stagger:.08,duration:.4,ease:'power2.out'},0.1)
+    .to('#logo',{opacity:1,duration:.5,ease:'power3.out'},0.3)
+    .to('#eyebrow',{opacity:1,duration:.6,ease:'power3.out'},0.5)
+    .to('#headline .word span',{y:'0%',duration:.95,stagger:.12,ease:'expo.out'},0.7)
+    .to('#subtitle',{y:0,opacity:1,duration:.8,ease:'power3.out'},1.3)
+    .call(()=>typeWriter(),null,1.5)
+    .to('#cta-wrap',{opacity:1,y:0,duration:.8,ease:'power3.out'},2.6)
+    .to('#side-bar',{opacity:1,duration:.8},2.2)
+    .to('#scroll-hint',{opacity:1,duration:.8},2.8);
+}
+
+/* ── TYPEWRITER ── */
+function typeWriter(){
+  const el=document.getElementById('typed-text');
+  const lines=['Aqui você encontra seus relatórios,','indicadores e análises em tempo real.'];
+  let li=0,ci=0,del=false;
+  function type(){
+    const full=lines[li];ci+=del?-1:1;
+    el.textContent=full.substring(0,ci);
+    let sp=del?28:42;
+    if(!del&&ci===full.length){
+      if(li===lines.length-1){setTimeout(()=>{document.getElementById('type-cursor').style.display='none';},1800);return;}
+      sp=1000;del=true;
+    }else if(del&&ci===0){del=false;li++;sp=300;}
+    setTimeout(type,sp);
+  }
+  type();
+}
+
+/* ── PARALLAX ── */
+document.addEventListener('mousemove',e=>{
+  const cx=e.clientX/innerWidth-.5,cy=e.clientY/innerHeight-.5;
+  gsap.to('#headline',{x:cx*14,y:cy*8,duration:.9,ease:'power2.out'});
+  gsap.to('#eyebrow',{x:cx*7,y:cy*4,duration:.9,ease:'power2.out'});
+  gsap.to('#subtitle',{x:cx*5,y:cy*3,duration:.9,ease:'power2.out'});
+  gsap.to('.corner-tl',{x:cx*-10,y:cy*-10,duration:1.1});
+  gsap.to('.corner-tr',{x:cx* 10,y:cy*-10,duration:1.1});
+  gsap.to('.corner-bl',{x:cx*-10,y:cy* 10,duration:1.1});
+  gsap.to('.corner-br',{x:cx* 10,y:cy* 10,duration:1.1});
+});
+
+/* ══════════════════════════════════════
+   TRANSIÇÃO — EXPLOSÃO DE FRAGMENTOS
+══════════════════════════════════════ */
+function transitionOut(e){
+  e.preventDefault();
+
+  const COLS = 12, ROWS = 9;
+  const W = window.innerWidth, H = window.innerHeight;
+  const tw = Math.ceil(W / COLS), th = Math.ceil(H / ROWS);
+
+  /* overlay container */
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;z-index:99999;pointer-events:all;overflow:hidden;background:transparent;';
+  document.body.appendChild(ov);
+
+  /* fundo preto atrás dos fragmentos */
+  const bg = document.createElement('div');
+  bg.style.cssText = 'position:absolute;inset:0;background:#07090d;opacity:0;z-index:0;';
+  ov.appendChild(bg);
+
+  /* flash de impacto — explosão verde do centro */
+  const flash = document.createElement('canvas');
+  flash.width  = W; flash.height = H;
+  flash.style.cssText = 'position:absolute;inset:0;z-index:2;pointer-events:none;';
+  ov.appendChild(flash);
+
+  const fctx = flash.getContext('2d');
+  let flashT = 0, flashAlive = true;
+  (function animFlash(){
+    fctx.clearRect(0,0,W,H);
+    if(flashT < 1.5){
+      const r1 = flashT * Math.max(W,H) * 1.2;
+      const g1 = fctx.createRadialGradient(W/2,H/2,0,W/2,H/2,r1);
+      g1.addColorStop(0,   `rgba(64,174,73,${Math.max(0,.7-flashT*.6)})`);
+      g1.addColorStop(.4,  `rgba(32,138,37,${Math.max(0,.4-flashT*.35)})`);
+      g1.addColorStop(1,   'rgba(0,0,0,0)');
+      fctx.fillStyle = g1; fctx.fillRect(0,0,W,H);
+
+      /* anel de onda de choque */
+      if(flashT > .05 && flashT < .8){
+        fctx.beginPath();
+        fctx.arc(W/2,H/2, flashT*Math.max(W,H)*.7, 0, Math.PI*2);
+        fctx.strokeStyle = `rgba(64,174,73,${Math.max(0,.6-flashT*.8)})`;
+        fctx.lineWidth = 4 + flashT*8;
+        fctx.stroke();
+      }
+      flashT += .04;
+      requestAnimationFrame(animFlash);
+    } else {
+      flash.remove();
+    }
+  })();
+
+  /* ── CRIAR FRAGMENTOS ── */
+  const frags = [];
+  for(let r=0; r<ROWS; r++){
+    for(let c=0; c<COLS; c++){
+      const cv = document.createElement('canvas');
+      cv.width  = tw + 2;
+      cv.height = th + 2;
+      cv.style.cssText = `
+        position:absolute;
+        left:${c*tw}px; top:${r*th}px;
+        width:${tw+2}px; height:${th+2}px;
+        transform-origin:center;
+        will-change:transform,opacity;
+        z-index:1;
+      `;
+
+      /* pintar o tile — simula o conteúdo da tela */
+      const ctx2 = cv.getContext('2d');
+      const nx = c/COLS, ny = r/ROWS;
+      const dist = Math.sqrt((nx-.5)**2+(ny-.5)**2);
+
+      /* fundo escuro com variação */
+      const dark = Math.floor(7 + dist*25);
+      ctx2.fillStyle = `rgb(${dark},${dark+2},${dark+6})`;
+      ctx2.fillRect(0,0,tw+2,th+2);
+
+      /* linhas de grid decorativas */
+      ctx2.strokeStyle = `rgba(64,174,73,${.08+dist*.06})`;
+      ctx2.lineWidth = .5;
+      ctx2.strokeRect(.5,.5,tw+1,th+1);
+
+      /* brilho verde radial */
+      const gl = ctx2.createRadialGradient(tw/2,th/2,0,tw/2,th/2,Math.max(tw,th)*.7);
+      gl.addColorStop(0,`rgba(64,174,73,${.04+dist*.03})`);
+      gl.addColorStop(1,'rgba(0,0,0,0)');
+      ctx2.fillStyle=gl; ctx2.fillRect(0,0,tw+2,th+2);
+
+      /* partícula/ponto brilhante aleatório em alguns tiles */
+      if(Math.random()<.18){
+        const px=Math.random()*tw, py=Math.random()*th;
+        const pr=Math.random()*2+1;
+        ctx2.beginPath(); ctx2.arc(px,py,pr,0,Math.PI*2);
+        ctx2.fillStyle=`rgba(64,174,73,${Math.random()*.6+.2})`; ctx2.fill();
+        /* halo */
+        const hg=ctx2.createRadialGradient(px,py,0,px,py,pr*4);
+        hg.addColorStop(0,`rgba(64,174,73,.15)`);
+        hg.addColorStop(1,'rgba(0,0,0,0)');
+        ctx2.fillStyle=hg; ctx2.fillRect(px-pr*4,py-pr*4,pr*8,pr*8);
+      }
+
+      ov.appendChild(cv);
+
+      /* vetores de explosão a partir do centro */
+      const fx = (nx-.5), fy = (ny-.5);
+      const angle = Math.atan2(fy,fx);
+      const mag   = Math.sqrt(fx*fx+fy*fy);
+      /* centro explode com menos força, bordas com mais */
+      const power = 350 + mag*1400 + Math.random()*200;
+
+      frags.push({
+        el: cv, c, r,
+        tx: Math.cos(angle)*power*(0.85+Math.random()*.3),
+        ty: Math.sin(angle)*power*(0.85+Math.random()*.3),
+        rot: (Math.random()-.5)*900,
+        sc:  Math.random()*.3+.05,
+        /* delay: bordas primeiro, centro por último */
+        delay: .08 + (1-mag)*.22 + Math.random()*.1,
+        dur:   1.1 + Math.random()*.7,
+      });
+    }
+  }
+
+  /* ── LABEL CENTRAL ── */
+  const lbl = document.createElement('div');
+  lbl.style.cssText = `
+    position:absolute;top:50%;left:50%;
+    transform:translate(-50%,-50%);
+    z-index:10;opacity:0;pointer-events:none;
+    font-family:'Fragment Mono',monospace;
+    font-size:11px;letter-spacing:.3em;text-transform:uppercase;
+    color:#40AE49;text-shadow:0 0 18px rgba(64,174,73,.9);
+    display:flex;align-items:center;gap:10px;white-space:nowrap;
+  `;
+  lbl.innerHTML=`
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#40AE49" stroke-width="2" style="animation:lspin .7s linear infinite">
+      <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+    </svg>
+    Entrando no portal
+  `;
+  ov.appendChild(lbl);
+
+  const sty=document.createElement('style');
+  sty.textContent=`@keyframes lspin{to{transform:rotate(360deg)}}`;
+  document.head.appendChild(sty);
+
+  /* ── ANIMAÇÃO GSAP ── */
+
+  /* 1 — tremor da página ao clicar */
+  gsap.timeline()
+    .to('body',{x:-6,duration:.04,ease:'none'})
+    .to('body',{x: 6,duration:.04,ease:'none'})
+    .to('body',{x:-4,duration:.04,ease:'none'})
+    .to('body',{x: 4,duration:.04,ease:'none'})
+    .to('body',{x: 0,duration:.06,ease:'none'});
+
+  /* 2 — hero some instantaneamente com o impacto */
+  gsap.to('#hero, #logo, .corner, #side-bar, #scroll-hint', {
+    opacity:0, scale:.92, duration:.22, ease:'power3.in', stagger:.015,
+  });
+  gsap.to('#particles,.glow,.vignette,.scanlines',{opacity:0,duration:.18});
+
+  /* 3 — fundo escurece para revelar fragmentos */
+  gsap.to(bg,{opacity:1,duration:.15,delay:.05});
+
+  /* 4 — cada fragmento explode */
+  frags.forEach(f=>{
+    gsap.to(f.el,{
+      x: f.tx, y: f.ty,
+      rotation: f.rot,
+      scale: f.sc,
+      opacity: 0,
+      duration: f.dur,
+      ease: 'expo.in',
+      delay: f.delay,
+    });
+  });
+
+  /* 5 — label aparece no centro após o boom */
+  gsap.to(lbl,{opacity:1,duration:.35,delay:.55});
+
+  /* 6 — cobertura final + redirect */
+  const cover=document.createElement('div');
+  cover.style.cssText='position:absolute;inset:0;background:#07090d;opacity:0;z-index:8;';
+  ov.appendChild(cover);
+  gsap.to(cover,{
+    opacity:1,duration:.4,delay:1.85,
+    onComplete(){ window.location.href='dashboards.html'; }
+  });
+}
+</script>
+</body>
+</html>
